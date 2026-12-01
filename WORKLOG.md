@@ -970,3 +970,8 @@ DECISIONS_V2.md, S2_MATO_GROSSO.md. Methods: methods/METHODS.md. Site contract: 
 
 - In Rio Grande do Sul, 105,588 fields (604,707 ha) are recently converted. 87,403 were grassland (MapBiomas 12) in 2020; 73,417 (487,987 ha) went from grassland to mosaic of uses (21), 68,175 of them in the Pampa. 341 of the state's 345 possible mis-detection flags were grassland in 2020. The agent proposed not calling grassland to mosaic or pasture in the Pampa a conversion.
 - User: "treat grassland as native". Grassland stays native everywhere, so those fields stay recently converted and the mis-detection check is unchanged (DECISIONS.md C24). No rerun needed.
+
+- 30 November 2026, user: simplify the repo again and cut unnecessary language. Shortened
+  README, About, map help and tour captions. Removed rollout history from public summaries,
+  corrected stale source and zoom descriptions from the recorded release, and kept all titles
+  and headings. Data and calculations are unchanged.

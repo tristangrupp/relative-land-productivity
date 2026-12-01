@@ -1,32 +1,23 @@
 # Relative land productivity, Brazil 2020 to 2024
 
-See AGENTS.md for agent instructions, WORKLOG.md for project status and DECISIONS.md
-for the decision register.
+Compare crop and pasture greenness across Brazil in 2020 and 2024. The map suggests
+where to restore land, improve yields or convert existing pasture to crops.
 
-This map shows how the relative productivity of crops and pasture changed across Brazil
-between the 2020 and 2024 agricultural years. It suggests land use options such as
-restoration, improving yields or converting existing pasture to crops.
+[Open the map](https://tristangrupp.github.io/relative-land-productivity/)
 
-Live: **https://tristangrupp.github.io/relative-land-productivity/**
-
-The map compares each field with nearby fields of the same crop. It measures greenness
-from satellite images during the growing season, using CONAB crop calendars and adjusting
-for rainfall and temperature. Area recommendations compare crops and pasture with the same
-uses across Brazil. Use the suggestions to identify fields for further investigation.
+Each field is compared with nearby fields of the same crop. Scores use growing-season
+satellite greenness, adjusted for rainfall and temperature. Area scores compare crops and
+pasture with the same uses across Brazil. Use the results to choose where to investigate.
 
 ## Status
 
-The 13 November 2026 release covered 24,554,482 Trazo4 fields across all 27 states
-and marked another 748,022 fields from 2020 as abandoned.
+The map covers 24,554,482 fields across all 27 states, plus 748,022 abandoned fields from
+2020. Every state uses 30 m Sentinel-2 data. Of the fields, 37.0 percent have low confidence
+because they are too small or have too few clear images.
 
-- The initial release used MODIS MOD13Q1 (250 m, 16-day NDVI). A MODIS pixel is larger than
-  78 percent of fields. The site’s About page lists the states that use 30 m Sentinel-2.
-- Pasture scores use NDVI because no public GeoTIFF of MapBiomas pasture vigor was available.
-- The weather model explained little (median R squared 0.15 across 134 crop and state
-  pairs). Adjusted soybean scores correlated weakly with municipal yields (Spearman
-  0.06 in 2020 and 0.18 in 2024). See section 8 of `docs/methods.html`.
-- In the initial release, 375,000 fields had too few clear observations in one year.
-  The map gave no suggestion for 2,020,646 fields that were newly cropped or lacked data.
+Pasture scores use greenness alone. The weather model explains little of the variation,
+and correlations with municipal yields are weak. See the site's Methods page for limits
+and validation results.
 
 ## Folder layout
 
@@ -50,12 +41,9 @@ data/summaries/          weather_fit.csv and validation.csv (small, committed)
 serve.py                 local static server with HTTP range support
 ```
 
-Bulk data lives outside the repository in `F:\relative-land-productivity-data` (fields,
-grid, weather, extracted metrics, analysis tables, tiles before upload). Published tiles are
-public read at
-`https://wri-datalab-sandbox.s3.amazonaws.com/trazofields/trazo4/relative-land-productivity/tiles/`:
-`fields.pmtiles` (6.40 GB, zoom 9 to 13), `summary.pmtiles` (H3 resolution 6 at zooms 3
-to 9) and `stats.json`.
+Bulk data is stored in `F:\relative-land-productivity-data`. The public tile prefix is
+`https://wri-datalab-sandbox.s3.amazonaws.com/trazofields/trazo4/relative-land-productivity/tiles/`.
+It contains `fields.pmtiles`, `summary.pmtiles` and `stats.json`.
 
 ## Running the site locally
 
@@ -63,16 +51,11 @@ to 9) and `stats.json`.
 python serve.py            # http://127.0.0.1:8810
 ```
 
-`serve.py` exists because Python's stock static handler ignores `Range` headers. PMTiles
-readers ask for byte ranges; without 206 responses every tile request downloads the whole
-archive. With `USE_PLACEHOLDER: false` the local page reads the S3 tiles directly, so the
-range handling only matters for the placeholder set.
+The server supports the byte-range requests PMTiles needs. The map reads public S3 tiles
+and online basemaps, so it needs an internet connection.
 
-The map reads MapLibre GL and the pmtiles protocol from unpkg at pinned versions, and the
-basemap from OpenFreeMap, so it needs a network connection even when served locally.
-
-`docs/config.js` holds every URL and attribute name. `USE_PLACEHOLDER: true` keeps the
-page on `docs/data/`; it is `false` in the released site.
+Set URLs and attributes in `docs/config.js`. Set `USE_PLACEHOLDER: true` to use the test
+data in `docs/data/`.
 
 ## Pipeline
 
@@ -84,8 +67,9 @@ page on `docs/data/`; it is `false` in the released site.
 | s04 | `pipeline/s04_*` | metrics, relative productivity, weather adjustment, change classes, decisions, validation; see `pipeline/ANALYZE.md` |
 | s05 | `pipeline/s05_*` | PMTiles with tippecanoe, summary layer, stats.json, upload to S3 |
 | s06 | `pipeline/s06_ecoregion_peers.py` | RESOLVE 2017 ecoregion scores: field against ecoregion, cell against ecoregion (the area term), ecoregion against nation; see `pipeline/EXPLORE_ECOREGIONS.md` |
-| s07 | `pipeline/s07_weather_refit.py`, `pipeline/s07_decisions.py` | the ecoregion weather refit test (not adopted) and the two-tier decisions, written into `fields_scored.parquet` (`decision`, `decision_computed`, `area_decision`, `area_level`, `decision_v1`, `eco_id`, `eco_trend`, `biome`, `source`, the native vegetation and regrowth columns) and `docs/data/ecoregions.json`; the area call per H3 resolution 6 cell with resolution 5 fallback, the IBGE biome per field (`biome` step) and native vegetation, patch size and regrowth around each field from MapBiomas 2020, 2023 and 2024 (`native` step); run after s04_change and s06 score, before s05; see `pipeline/DECISIONS_V2.md` |
-| s08 | `pipeline/s08_s2_compare.py` | Sentinel-2 change classes, the calibration of s2 to the MODIS national reference, the comparison with MODIS and the noise measurement that sets a swapped state's change scale; writes under `analysis\source=s2\`; see `pipeline/S2_MATO_GROSSO.md` |
-| s09 | `pipeline/s09_swap_state_to_s2.py --state <State>` | switches one state of the live map from MODIS to Sentinel-2 (assemble, metrics, relative, compare and calibrate, swap, decisions, tiles, upload); keeps the MODIS tables under `analysis\source=modis\`; records the state in `analysis\sources.json` and `data/summaries/sources.json`. Mato Grosso since 14 November 2026 |
+| s07 | `pipeline/s07_weather_refit.py`, `pipeline/s07_decisions.py` | field and area recommendations, native vegetation and CAR context; see `pipeline/DECISIONS_V2.md` |
+| s08 | `pipeline/s08_s2_compare.py` | compare Sentinel-2 with MODIS and calibrate change thresholds; see `pipeline/S2_MATO_GROSSO.md` |
+| s09 | `pipeline/s09_swap_state_to_s2.py --state <State>` | assemble and publish a state using Sentinel-2; preserve the MODIS tables |
 | site | `docs/` | the map, wired to the tiles through `docs/config.js` |
 
+Agent instructions are in AGENTS.md. Project history is in WORKLOG.md and DECISIONS.md.
