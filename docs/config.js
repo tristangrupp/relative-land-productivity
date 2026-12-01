@@ -464,7 +464,7 @@ export const ACTION_SUMMARY = {
 	attr: 'top_action', shareAttr: 'top_action_share', minShare: 0.15,
 	background: ['keep', 'intensify', 'none', 'abandoned_outline', 'low_confidence'],
 	otherLabel: 'No action stands out', otherColor: '#d6d1c7',
-	otherNote: 'Mostly keep or intensify, the national mix, or too few fields with a trusted call: no action other than keep or intensify reaches 15 percent of the cell’s trusted fields and 1.5 times its share across Brazil. Low-confidence fields are left out of this count; a cell needs 10 trusted fields.'
+	otherNote: 'A cell needs at least 10 fields with trusted recommendations. An action stands out if it covers at least 15 percent of those fields and is at least 1.5 times as common as nationally. Keep, intensify and low-confidence fields do not set the color.'
 };
 
 /** The zoomed-out area map, drawn by the same rule as the decision map: a cell takes the color
@@ -476,7 +476,7 @@ export const AREA_SUMMARY = {
 	attr: 'top_area', shareAttr: 'top_area_share', minShare: 0.15,
 	background: ['area_fine', 'none'],
 	otherLabel: 'Area fine or no call', otherColor: '#d6d1c7',
-	otherNote: 'No area problem was found, or the area has too few fields of a crop or of pasture to compare with Brazil.'
+	otherNote: 'The area has no detected problem or too few fields to compare with Brazil.'
 };
 
 /** The views in the left nav. attr names a key of ATTR; summary.attr a key of SUMMARY_ATTR.
@@ -489,7 +489,7 @@ export const VIEWS = [
 		question: 'What would be a better land use decision for sustainable food?',
 		kind: 'class', attr: 'decision', classes: DECISIONS, countKey: 'decision',
 		summary: { kind: 'action', action: ACTION_SUMMARY, classes: DECISIONS, label: 'Possible sustainable land use future' },
-		method: 'Each field gets one suggested action. The field card lists other options. The method starts with the area: it suggests restoration where crops and pasture are both below national levels and falling further behind, or for declining fields in a pasture-only area. Where crops do well and pasture lags, it suggests improving pasture or converting existing pasture to crops. In the Amazon biome, conversion is an option only for pasture at least as green as nearby pasture. The method then looks at the field itself. A field below its peers and stable or declining may be a candidate for assisted natural regeneration where native vegetation is returning, or restoration near large native patches. For other fields below their peers and stable or declining, the method suggests raising yields to spare land elsewhere. The map flags small fields as too small to judge. See section 7 of Methods.',
+		method: 'Each field card suggests an action and lists other options. Recommendations combine the area’s performance against Brazil, the field’s performance against nearby fields of the same crop, native vegetation and property context. See section 7 of Methods.',
 		caveat: ''
 	},
 	{
@@ -499,7 +499,7 @@ export const VIEWS = [
 		question: 'Which land use tradeoff does each area of about 6 km face?',
 		kind: 'class', attr: 'area_decision', classes: AREA_DECISIONS, countKey: 'area_decision',
 		summary: { kind: 'action', action: AREA_SUMMARY, classes: AREA_DECISIONS, label: 'Area call, 6 km areas' },
-		method: 'Each H3 cell of about 6 km (resolution 6) is compared with Brazil as a whole, separately for crops (soybean, other temporary crops, sugarcane, rice, cotton, perennials) and for pasture: the median weather-adjusted greenness of each crop in the cell against its national median, in national SD of cell medians, pooled by field count. Below means more than 0.75 SD under; declining means the gap grew by more than 0.4 SD from 2020 to 2024. A crop needs 30 fields in the cell to count; a 6 km cell where no crop and no pasture reaches 30 fields takes the call of its 15 km parent (the field card says which). The cell card also shows the same terms against the RESOLVE 2017 ecoregion, and the tooltip how the ecoregion moved against Brazil. Mosaic of uses is shown but does not enter the call. Legend counts are the fields in cells with each call.',
+		method: 'Each 6 km area is compared with Brazil by crop and pasture. Below means more than 0.75 standard deviations below the national median. Declining means the gap grew by more than 0.4 standard deviations. A class needs 30 fields. Areas with too few fields use their 15 km parent.',
 		caveat: 'The change of the area term forms blocks of 50 to 200 km, partly weather that the adjustment left in (median R squared 0.15). A refit per ecoregion with mean rainfall did not remove the blocks. Read an area call next to the 2024 drought.'
 	},
 	{
@@ -510,15 +510,15 @@ export const VIEWS = [
 			kind: 'ramp', ramp: FRONTIER_RAMP,
 			label: 'Change against Brazil, 2020 to 2024 (national SD, all crops)'
 		},
-		method: 'Zoomed out, each 6 km cell compares changes in its crops with the same crops across Brazil. For each crop, we compare the median adjusted greenness with the national median in standard deviations (SD) of cell medians. We take the difference from 2020 to 2024 and weight crops by field count. The tooltip shows the change in greenness and the difference between the shares of fields that declined and gained. Zoomed in, each field is compared with nearby fields of the same crop. Crop switches, newly cropped fields and abandoned fields have their own classes.',
-		caveat: 'A change in greenness is not a measured yield change. The national comparison keeps regional weather the adjustment missed, including the 2024 drought, so part of a frontier may be weather. A crop needs 30 fields in a cell to count; a 6 km cell without one takes the value of its 15 km parent. Mato Grosso uses Sentinel-2 at 30 m, with the field change thresholds scaled by 1.22, the ratio of the two sensors’ year-to-year spread on fields over 25 ha, so the share of changing fields on large fields matches MODIS (22.5 against 22.8 percent). On small fields Sentinel-2 still sees more change than MODIS, which mixes them with their neighbors. Elsewhere 83 percent of fields are smaller than one MODIS pixel.'
+		method: 'Zoomed out, cells show how crop greenness changed against Brazil from 2020 to 2024, weighted by field count. Zoomed in, fields are compared with nearby fields of the same crop. Crop switches, newly cropped and abandoned fields have separate classes.',
+		caveat: 'Weather can still affect greenness, including the 2024 drought. A crop needs 30 fields per cell. Cells with too few fields use their 15 km parent. Sentinel-2 change thresholds are calibrated separately for each state.'
 	},
 	{
 		id: 'prod_2020', group: 'Productivity', title: 'Relative productivity 2020',
 		question: 'In 2020, which fields were above or below their peers?',
 		kind: 'step', attr: 'prod_2020', steps: PROD_CLASSES,
 		summary: { kind: 'step', attr: 'mean_prod_2020', steps: PROD_CLASSES, label: 'Mean per cell' },
-		method: 'We divide each field’s adjusted greenness by the median for nearby fields of the same crop. A score of 1.0 is the median. The 2020 agricultural year runs from 1 September 2019 to 31 August 2020. We use the 2024 field outlines with the 2020 satellite observations and MapBiomas crop classes.',
+		method: 'Adjusted greenness divided by the median for nearby fields of the same crop. A score of 1.0 is the median. The 2020 year runs from September 2019 to August 2020, using 2024 outlines and 2020 observations.',
 		caveat: 'The adjustment accounts for how rainfall and temperature affect each crop across peer groups in the state. It explains little (median R squared 0.15) and misses local events such as hail or flooding.'
 	},
 	{
@@ -526,7 +526,7 @@ export const VIEWS = [
 		question: 'In 2024, which fields were above or below their peers?',
 		kind: 'step', attr: 'prod_2024', steps: PROD_CLASSES,
 		summary: { kind: 'step', attr: 'mean_prod_2024', steps: PROD_CLASSES, label: 'Mean per cell' },
-		method: 'We divide each field’s adjusted greenness by the median for nearby fields of the same crop. The 2024 agricultural year runs from 1 September 2023 to 31 August 2024. We use the 2024 field outlines and Trazo4 crop classes.',
+		method: 'Adjusted greenness divided by the median for nearby fields of the same crop. A score of 1.0 is the median. The 2024 year runs from September 2023 to August 2024.',
 		caveat: 'An El Niño drought affected central and northern Brazil in 2024. Comparing nearby fields reduces the effect of shared weather. An irrigated field can gain relative to neighboring fields because it had more water.'
 	},
 	{
@@ -534,7 +534,7 @@ export const VIEWS = [
 		question: 'What grew on each field in 2020?',
 		kind: 'class', attr: 'crop_2020', classes: CROPS, countKey: 'crop_2020',
 		summary: { kind: 'class', attr: 'dominant_crop_2020', classes: CROPS, label: 'Most common class per cell' },
-		method: 'We use the most common MapBiomas Collection 10 class in each 2024 field outline to show what was there in 2020. Forest, savanna and other nonagricultural classes show where land was newly cropped by 2024.',
+		method: 'The most common MapBiomas 2020 class inside each 2024 field outline. Native vegetation classes show land converted by 2024.',
 		caveat: 'MapBiomas separates soybean, sugarcane, rice, cotton, coffee, citrus, oil palm and a few perennials. Maize, beans and most other annuals fall in the temporary crop classes.'
 	},
 	{
@@ -542,7 +542,7 @@ export const VIEWS = [
 		question: 'What grew on each field in 2024?',
 		kind: 'class', attr: 'crop_2024', classes: CROPS, countKey: 'crop_2024',
 		summary: { kind: 'class', attr: 'dominant_crop_2024', classes: CROPS, label: 'Most common class per cell' },
-		method: 'We use the Trazo4 crop class to group fields for comparison. It matches the most common MapBiomas Collection 10 class inside the 2024 outline for 96.7 to 98.2 percent of fields. On abandoned 2020 outlines, this view shows the 2024 land cover, which is neither crop nor pasture.',
+		method: 'The Trazo4 crop class used to group fields for comparison. Abandoned fields show their 2024 land cover.',
 		caveat: 'MapBiomas separates soybean, sugarcane, rice, cotton, coffee, citrus, oil palm and a few perennials. Maize, beans and most other annuals fall in the temporary crop classes.'
 	}
 ];
@@ -596,47 +596,47 @@ export const WALKTHROUGH = {
 	STEPS: [
 		{
 			title: 'Land use for more sustainable food production',
-			text: 'Compare 24,554,482 crop and pasture fields across Brazil in 2020 and 2024. The map uses greenness relative to nearby fields of the same crop or land use to suggest what to do with each field. Zoom out to see summaries in cells about 6 km across.',
+			text: 'Compare crop and pasture greenness across Brazil in 2020 and 2024. The map suggests land uses for each field. Zoom out to see summaries in 6 km cells.',
 			view: 'decision', camera: { bounds: 'brazil' }, satellite: false, state: ''
 		},
 		{
 			title: 'Fields',
-			text: 'The 24,554,482 Trazo4 field outlines cover 190.7 million hectares. Here they sit over satellite imagery near Sorriso, Mato Grosso. Summary cells give way to fields at zoom 9.',
+			text: 'Trazo4 maps 24,554,482 fields covering 190.7 million hectares. These fields are near Sorriso, Mato Grosso. Field outlines appear from zoom 9.',
 			view: 'crop_2024', camera: { center: [-55.6, -12.62], zoom: 13 }, satellite: true, state: ''
 		},
 		{
 			title: 'Two years and their crops',
-			text: 'The 2020 agricultural year ran from 1 September 2019 to 31 August 2020, and 2024 ran from 1 September 2023 to 31 August 2024. For each year, we use the most common MapBiomas Collection 10 class inside each 2024 outline. Use Crop type 2024 to see the later year. Fields that changed crops are marked as crop switched because their peer groups changed.',
+			text: 'Each agricultural year runs from September to August, ending in 2020 or 2024. MapBiomas supplies the crop classes. Fields that changed crops are marked separately.',
 			view: 'crop_2020', camera: 'hold', satellite: false, state: ''
 		},
 		{
 			title: 'Productivity relative to neighbors',
-			text: 'We add up satellite greenness (NDVI) over the growing season, adjust for rainfall and temperature, then divide by the median for nearby fields of the same crop. A score of 1.0 is the median. Brown marks fields below it and green marks fields above it. A peer group starts with a 17 km H3 cell and needs at least 30 fields of the same crop class.',
+			text: 'Scores compare growing-season greenness with nearby fields of the same crop, after adjusting for weather. A score of 1.0 is the median. Brown fields are below it and green fields above it.',
 			view: 'prod_2024', camera: 'hold', satellite: false, state: ''
 		},
 		{
 			title: 'Productivity change from 2020 to 2024',
-			text: 'Zoomed out, brown cells lost ground to the same crops across Brazil and green cells gained. Zoomed in, a change within 1 peer standard deviation is stable. Beyond 1 is a gain or decline, and beyond 2 is a large gain or decline. Some of the differences may reflect weather the model missed, including the 2024 drought.',
+			text: 'Green cells gained ground against the same crops across Brazil, and brown cells lost ground. Individual fields are compared with nearby peers. Weather, including the 2024 drought, can still affect the result.',
 			view: 'change', camera: { center: [-52.5, -13.5], zoom: 4 }, satellite: false, state: ''
 		},
 		{
 			title: 'Sentinel-2 at 30 m',
-			text: 'Every state uses Sentinel-2 at 30 m since 25 November 2026. The map began on MODIS at 250 m, where 70 percent of fields were too small to judge. Here, along the Araguaia River between Pará and Tocantins, light gray marks the fields still too small to judge: under 0.45 ha, or with too few clear images. Nationally that is 37.0 percent of fields.',
+			text: 'Every state uses 30 m Sentinel-2 data. Light gray marks fields under 0.45 ha or with too few clear images. These account for 37.0 percent of fields.',
 			view: 'decision', camera: { center: [-49.1, -7.3], zoom: 9.4 }, satellite: false, state: ''
 		},
 		{
 			title: 'Native vegetation around and inside fields',
-			text: 'Satellite imagery shows native vegetation between fields along the Cuiabá River in Mato Grosso. A field below its peers and stable or declining is a restore candidate if native patches of at least 50 ha cover at least 30 percent of the land within 1 km. If the field is declining and at least 10 percent changed from crop or pasture to native vegetation, the map suggests assisted natural regeneration. These changes come from MapBiomas maps from 2020 and 2024.',
+			text: 'Here, native vegetation separates fields along the Cuiabá River. The map uses nearby vegetation and regrowth inside fields to identify restoration options. MapBiomas records the changes from 2020 to 2024.',
 			view: 'decision', camera: { center: [-56.32, -15.3], zoom: 12 }, satellite: true, state: ''
 		},
 		{
 			title: 'The area around each field',
-			text: 'In each 6 km cell, we compare crops and pasture with the same uses across Brazil in 2024 and measure how that gap changed since 2020. The green cells near Porto Velho, Rondônia, show where the map suggests restoration because crops and pasture were below national levels and fell further behind. Where crops do well but pasture lags, the map suggests improving the pasture or converting it to crops.',
+			text: 'Each 6 km area is compared with crops and pasture across Brazil. These green cells near Porto Velho suggest restoration where both uses were below national levels and fell further behind. Strong crops beside weak pasture suggest improving pasture or converting it to crops.',
 			view: 'decision', camera: { center: [-64.0, -9.2], zoom: 8 }, satellite: false, state: ''
 		},
 		{
 			title: 'Suggested land use pathways',
-			text: 'Each field has one suggested action and other options in its field card. Greens mark restoration and recently converted land. Amber marks Improve yields, which you can expand with + in the legend. Teal and blue mark pasture options, and the bars below Select a state show how common each action is in the selected state, here Mato Grosso.',
+			text: 'Field cards show a suggested action and other options. Greens mark restoration and recently converted land. Expand Improve yields with + to see its classes. State bars show how common each action is.',
 			view: 'decision', camera: { bounds: 'brazil' }, satellite: false, state: 'MT'
 		}
 	]

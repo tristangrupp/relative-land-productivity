@@ -27,7 +27,7 @@
   <p class="lead">How the map uses satellite greenness to compare fields, adjust for weather and suggest land uses.</p>
 
   <div class="note">
-    <p>Most states use MODIS MOD13Q1, a 16-day greenness index (NDVI) at 250 m. A MODIS pixel is larger than 78 percent of Brazil’s fields, so readings from many fields include neighboring land and have low confidence. Mato Grosso, Pará, Rondônia and Acre use Sentinel-2 at 30 m. See <a href="https://github.com/tristangrupp/relative-land-productivity/blob/main/methods/METHODS.md">methods/METHODS.md</a> for the full method and <a href="https://github.com/tristangrupp/relative-land-productivity/blob/main/pipeline/ANALYZE.md">pipeline/ANALYZE.md</a> for implementation details.</p>
+    <p>Every state uses 30 m Sentinel-2 data. The MODIS processing described below was used for the initial release. See <a href="https://github.com/tristangrupp/relative-land-productivity/blob/main/methods/METHODS.md">methods/METHODS.md</a> for the full method, including Sentinel-2 processing, and <a href="https://github.com/tristangrupp/relative-land-productivity/blob/main/pipeline/ANALYZE.md">pipeline/ANALYZE.md</a> for implementation details.</p>
   </div>
 
   <h2>1. Data sources</h2>
@@ -46,7 +46,7 @@
   <p>We downloaded or streamed the source rasters and calculated the field values on one machine without Google Earth Engine. We used exactextract to find the share of each pixel inside each field, then applied those weights to every composite with a sparse matrix product.</p>
 
   <h2>2. The agricultural year</h2>
-  <p>The agricultural year runs from 1 September to 31 August. The 2020 and 2024 years began on 1 September 2019 and 2023, respectively. This captures September soybean planting in Mato Grosso, Mato Grosso do Sul, Paraná, Santa Catarina and São Paulo, and August harvests of second-season maize. It also matches the MapBiomas convention, which labels temporary crops by the first growing cycle, typically peaking in January or February.</p>
+  <p>The agricultural year runs from 1 September to 31 August. The 2020 year began in September 2019, and the 2024 year began in September 2023. This includes September planting and the following August’s second-season maize harvest.</p>
   <p>We use the 2024 field outlines for both years to compare the same land. The most common MapBiomas class within each outline gives the 2020 crop. We also score the original 2020 outlines for 2020 and mark fields abandoned if MapBiomas shows neither crop nor pasture there in 2024.</p>
 
   <h2>3. The growing season window</h2>
@@ -56,7 +56,7 @@
   <p>We exclude MODIS pixels with reliability flags of 2 or 3 (snow, ice or cloud) or quality flags of 2 or 3. For each composite, we average valid pixels, weighted by how much of each pixel is inside the field. If less than half the field has valid pixels, we use linear interpolation between dates to fill the gap. We save the count of observed composites as <code>n_obs</code>. Planetary Computer lacks the Terra composite for day 225 of 2024, so we interpolate it for every field.</p>
   <p>For annual crops, the baseline is the lowest NDVI of the field’s 23 composites. It approximates bare soil. For perennial crops, the baseline is the 5th percentile across fields of the same class, state and year.</p>
   <p>The seasonal integral adds up greenness above the baseline during the growing season. The formula is <code>iNDVI = sum over the window of max(NDVI - baseline, 0)</code>. We weight each 16-day composite by 16 / 30.4375 months to give NDVI-months. The integral accounts for how long the canopy stays green, which helps distinguish dense fields where peak NDVI saturates. We also record peak NDVI, its timing and the full-year integral. Section 10 of METHODS.md lists the research behind the measure.</p>
-  <p>In Mato Grosso in 2024, soybean (116,914 fields) peaked a median of 4.8 months after 1 September, in late January. Its median peak NDVI was 0.884 and its seasonal integral was 2.45 NDVI-months. Pasture (948,056 fields) had a full-year integral of 2.88 above a baseline of 0.402.</p>
+
 
   <h2>5. Peer-relative productivity and the weather correction</h2>
   <p>Two steps limit the effect of weather on greenness scores.</p>
@@ -121,13 +121,13 @@
     <tr><td>same crop, above peers, not declining</td><td>keep</td><td>1,121,126</td><td>5,883,320</td></tr>
     <tr><td>2020 field with no crop or pasture in 2024</td><td>abandoned since 2020</td><td>748,022</td><td></td></tr>
   </table>
-  <p><b>Too small to judge.</b> The map flags fields under 6.25 ha for MODIS (one pixel) or 0.45 ha for Sentinel-2 (five pixels). Too few clear images also make a field low confidence. Since 14 November 2026, the map labels those fields “Low confidence: too small to judge yet.” The computed recommendation is still in the field card. In this tally, the rule applied to 19,464,886 fields (79.3 percent), including 223,502 in Mato Grosso.</p>
+  <p><b>Too small to judge.</b> Fields under 0.45 ha or with too few clear images have low confidence. Their computed recommendation remains in the field card. This affects 9,091,492 fields (37.0 percent).</p>
   <p><b>Native vegetation and regrowth.</b> We use MapBiomas Collection 10 to measure the share of native vegetation within 250 m and 1 km of the field’s bounding box. We calculate each share again for patches of at least 50 ha and record the largest patch within 1 km. The 50 ha cutoff excludes 20 percent of native pixels in the bands, including narrow strips along streams and roads. Regrowth is the share of the field mapped as crop, pasture or mosaic in 2020 and native vegetation in 2024. A field below its neighbors and stable or declining is a restore candidate if patches of at least 50 ha cover at least 30 percent of its 1 km band, the top quarter of these fields. The method suggests assisted natural regeneration if regrowth covers at least 10 percent of a declining field or a field marked for restoration, about the top 1 percent of fields. Elsewhere, higher yields can spare land.</p>
   <p><b>Amazon biome.</b> In the IBGE Amazon biome, the map suggests converting already cleared pasture to crops in a “Good land underused” cell if the field is at least as green as nearby pasture. For weaker pasture, it suggests improving pasture.</p>
   <p><b>Pasture-only areas.</b> The map suggests restoring declining fields in an “Area declining” cell where crops make up less than 5 percent of fields and no crop class reaches 30 fields. This rule identified 33,497 fields in seven Amazon frontier ecoregions, including 2,173 with high confidence. The previous rule identified none.</p>
   <p>Satellite greenness suggests where to investigate. Visit the field and consider prices, soils, tenure, inputs and the farmer’s plans before deciding. The choice between restoration and higher yields relies on two years of greenness and two MapBiomas maps. Section 9 lists the limits.</p>
   <h3>Brazilian Forest Code in the restore recommendations</h3>
-  <p>Since 25 November 2026 the Forest Code affects the suggested treatment of some fields and the order of options in the field card. The map shows these changes through its existing classes and colors. The field card states the property context in one line.</p>
+  <p>Forest Code estimates affect some restoration recommendations and the order of options in field cards.</p>
   <p>Article 12 of Brazil’s Forest Code (Law 12.651 of 2012) requires rural properties to keep a legal reserve of native vegetation. In the Legal Amazon, the reserve is 80 percent in forest, 35 percent in Cerrado and 20 percent in general fields. Elsewhere it is 20 percent. Owners with a shortfall must restore, regenerate or compensate for it.</p>
   <p>The Rural Environmental Registry (Cadastro Ambiental Rural, CAR) catalog on source.coop includes 8,453,552 property outlines as of 16 July 2026. We match each 2024 field to the active or pending property with the largest overlap, provided it covers at least 20 percent of the field. We use the 2024 MapBiomas Collection 10 map on a 90 m grid to estimate native vegetation cover. IBGE boundaries set the estimate at 80 percent in the Amazon biome inside the Legal Amazon, 35 percent in the Cerrado biome inside it and 20 percent elsewhere.</p>
   <p>A property counts as short of its reserve when the field lies in an active or pending rural property (not a settlement or a traditional territory), the property covers at least half of the field, at most two registered properties overlap the field, the property is over 4 fiscal modules, and the shortfall is at least 5 percent of the property. A property counts as above its reserve when its native vegetation exceeds the requirement by 10 percent of the property or more, at any size.</p>
@@ -150,7 +150,7 @@
   <h2>9. Limits of this release</h2>
   <ul>
     <li><b>Two years only.</b> Restoration and yield suggestions rely on satellite greenness and MapBiomas data from 2020 and 2024. A bad season and a lasting decline can look the same.</li>
-    <li><b>Regrowth.</b> MapBiomas regrowth means land mapped as crop, pasture or mosaic in 2020 and native vegetation in 2024. On 14 November 2026, the connection was too slow to download the 2023 map. Some apparent changes may reflect classification errors. This method misses older secondary vegetation.</li>
+    <li><b>Regrowth.</b> MapBiomas regrowth means land mapped as crop, pasture or mosaic in 2020 and native vegetation in 2024. Some apparent changes may reflect classification errors. This method misses older secondary vegetation.</li>
     <li><b>Native vegetation band.</b> We measure nearby vegetation from the field’s bounding box. We also cap a patch’s size at the edges of a processing strip about 61 km from north to south. A stream corridor connected to a large patch counts as part of it.</li>
     <li><b>Sentinel-2 in Mato Grosso.</b> We scale the 30 m Sentinel-2 change thresholds by 1.22, the ratio of year-to-year spread between sensors on fields over 25 ha with high confidence. On those fields, Sentinel-2 detects change on 22.5 percent and MODIS on 22.8 percent. Across all comparable fields, Sentinel-2 detects change on 23.2 percent and MODIS on 17.0 percent. Most of the difference comes from small fields that MODIS blends with neighboring land.</li>
     <li><b>Pixel size.</b> A MODIS pixel (250 m or 6.25 ha) is larger than 78 percent of fields. Those fields share readings with their neighbors. MODIS marks a field low confidence if it is under 6.25 ha or fewer than 75 percent of its growing season composites were observed in either year. In the original MODIS release, 20,344,905 of 24,554,482 fields (83 percent) had low confidence, including 684,199 of 1,151,506 in Mato Grosso.</li>
@@ -161,7 +161,7 @@
     <li><b>Validation.</b> Municipal yield correlations are weak (section 8).</li>
     <li><b>Mixed classes.</b> Temporary crop classes 19 and 41 cover several crops. A switch from maize to beans within class 41 can look like a productivity change. The sugarcane harvest date affects the seasonal integral.</li>
     <li><b>Outlines.</b> A 2024 outline can average readings from two 2020 fields. The map simplifies field shapes to 0.0001 degree (one pixel) and shows the original field areas.</li>
-    <li><b>Low zooms.</b> The tiles merge the smallest fields into their neighbors at zooms 9 to 11 to reduce file size. Every field appears from zoom 12.</li>
+    <li><b>Low zooms.</b> Field outlines appear from zoom 9. Every polygon is retained at each field zoom.</li>
   </ul>
 </main>
 </body>
